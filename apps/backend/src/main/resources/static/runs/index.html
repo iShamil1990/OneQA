@@ -20,7 +20,14 @@
     </form>
     <p id="notice" role="status"></p>
     <div id="results" hidden>
-      <section><h2>Runs</h2><div id="runs" class="choices"></div></section>
+      <section>
+        <h2>Runs</h2>
+        <div class="run-actions">
+          <button id="queue" type="button">Queue run</button>
+          <button id="refresh" type="button">Refresh</button>
+        </div>
+        <div id="runs" class="choices"></div>
+      </section>
       <section><h2>Scenarios</h2><div id="scenarios" class="choices"></div></section>
       <section id="detail" hidden>
         <h2 id="scenario-title"></h2>

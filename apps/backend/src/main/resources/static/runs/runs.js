@@ -136,11 +136,44 @@ form.addEventListener("submit", async (event) => {
     return;
   }
   projectPath = `/api/organizations/${org}/workspaces/${workspace}/projects/${project}/runs`;
-  await load(signal, async () => {
-    const runs = await request(projectPath, signal);
+  await load(signal, () => refreshRuns(signal));
+});
+
+async function refreshRuns(signal) {
+  const runs = await request(projectPath, signal);
+  if (signal.aborted) return;
+  byId("detail").hidden = true;
+  byId("scenarios").replaceChildren();
+  choices("runs", runs, (run) => `[${run.status}] ${new Date(run.createdAt).toLocaleString()}`,
+    showRun, "No runs recorded.");
+  byId("results").hidden = false;
+}
+
+byId("refresh").addEventListener("click", () => {
+  const signal = operation();
+  return load(signal, () => refreshRuns(signal));
+});
+
+byId("queue").addEventListener("click", async () => {
+  const button = byId("queue");
+  button.disabled = true;
+  const path = projectPath;
+  // Keep a queue request independent of navigation. Aborting it would leave
+  // the outcome ambiguous while the server may already have created the run.
+  const signal = operation();
+  let queued;
+  try {
+    queued = await request(path, undefined, "POST");
     if (signal.aborted) return;
-    choices("runs", runs, (run) => `[${run.status}] ${new Date(run.createdAt).toLocaleString()}`,
-      showRun, "No runs recorded.");
-    byId("results").hidden = false;
-  });
+    await refreshRuns(signal);
+    if (!signal.aborted) byId("notice").textContent = `Run queued: ${queued.id}`;
+  } catch (error) {
+    if (!signal.aborted) {
+      byId("notice").textContent = queued
+        ? `Run queued: ${queued.id}. Refresh to see it.`
+        : error.message;
+    }
+  } finally {
+    button.disabled = false;
+  }
 });

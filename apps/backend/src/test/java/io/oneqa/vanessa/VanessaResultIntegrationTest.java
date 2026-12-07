@@ -31,6 +31,7 @@ class VanessaResultIntegrationTest {
     @Autowired ProjectService projects;
     @Autowired OrganizationAccessService access;
     @Autowired MockMvc mvc;
+    @Autowired com.fasterxml.jackson.databind.ObjectMapper json;
 
     @Test
     void servesRunViewWithoutMakingResultsPublic() throws Exception {
@@ -101,6 +102,71 @@ class VanessaResultIntegrationTest {
         mvc.perform(post(url, agent.id(), run).header("X-OneQA-Agent-Token", agent.token())
             .contentType(MediaType.APPLICATION_JSON).content(body.replace("scenario-1","scenario-2")))
             .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void assignedAgentCanReportAndFinishItsRun() throws Exception {
+        UUID org = workspaces.createOrganization("Dispatch " + UUID.randomUUID());
+        UUID other = workspaces.createOrganization("Other dispatch " + UUID.randomUUID());
+        UUID workspace = workspaces.createWorkspace(org, "Main");
+        UUID project = projects.create(org, workspace, "Tests", null);
+        UUID owner = access.createUser(UUID.randomUUID() + "@example.test");
+        access.addMember(org, owner, Role.OWNER);
+        var operator = jwt().jwt(t -> t.subject(owner.toString()));
+        String history = "/api/organizations/{org}/workspaces/{ws}/projects/{project}/runs";
+        var created = mvc.perform(post(history, org, workspace, project).with(operator))
+            .andExpect(status().isCreated()).andReturn();
+        UUID run = UUID.fromString(json.readTree(created.getResponse().getContentAsByteArray()).get("id").asText());
+        var agent = agents.register(org, "first", List.of("vanessa"));
+        var peer = agents.register(org, "second", List.of("vanessa"));
+        var outsider = agents.register(other, "outsider", List.of("vanessa"));
+        String claim = "/api/agents/{agentId}/runs/claim";
+        String finish = "/api/agents/{agentId}/runs/{runId}/finish";
+        String ingest = "/api/agents/{agentId}/runs/{runId}/vanessa/scenarios";
+        String token = "X-OneQA-Agent-Token";
+        String scenario = """
+            {"externalId":"claimed-1","featureName":"Feature","scenarioName":"Test",
+             "status":"PASSED","steps":[],"artifacts":[]}
+            """;
+        String passed = """
+            {"status":"PASSED"}
+            """;
+
+        mvc.perform(post(claim, agent.id())).andExpect(status().isForbidden());
+        mvc.perform(post(claim, outsider.id()).header(token, outsider.token()))
+            .andExpect(status().isNoContent());
+        mvc.perform(post(claim, agent.id()).header(token, agent.token())
+            .param("projectId", UUID.randomUUID().toString())).andExpect(status().isNoContent());
+        for (int attempt = 0; attempt < 2; attempt++) {
+            mvc.perform(post(claim, agent.id()).header(token, agent.token())
+                .param("projectId", project.toString()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.runId").value(run.toString()))
+                .andExpect(jsonPath("$.projectId").value(project.toString()));
+        }
+        mvc.perform(post(claim, peer.id()).header(token, peer.token()))
+            .andExpect(status().isNoContent());
+        assertFalse(runs.transition(org, workspace, project, run, ExecutionService.Status.PASSED));
+        mvc.perform(post(ingest, peer.id(), run).header(token, peer.token())
+            .contentType(MediaType.APPLICATION_JSON).content(scenario)).andExpect(status().isForbidden());
+        mvc.perform(post(finish, peer.id(), run).header(token, peer.token())
+            .contentType(MediaType.APPLICATION_JSON).content(passed)).andExpect(status().isConflict());
+        for (int attempt = 0; attempt < 2; attempt++) {
+            mvc.perform(post(ingest, agent.id(), run).header(token, agent.token())
+                .contentType(MediaType.APPLICATION_JSON).content(scenario)).andExpect(status().isCreated());
+        }
+        for (int attempt = 0; attempt < 2; attempt++) {
+            mvc.perform(post(finish, agent.id(), run).header(token, agent.token())
+                .contentType(MediaType.APPLICATION_JSON).content(passed)).andExpect(status().isNoContent());
+        }
+
+        mvc.perform(get(history, org, workspace, project).with(operator))
+            .andExpect(status().isOk()).andExpect(jsonPath("$[0].status").value("PASSED"));
+        String scenarios = history + "/{run}/vanessa/scenarios";
+        var report = mvc.perform(get(scenarios, org, workspace, project, run).with(operator))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1)).andReturn();
+        String scenarioId = json.readTree(report.getResponse().getContentAsByteArray()).get(0).get("id").asText();
+        mvc.perform(get(scenarios + "/{scenario}", org, workspace, project, run, scenarioId).with(operator))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.scenario.externalId").value("claimed-1"));
     }
 
     @Test
