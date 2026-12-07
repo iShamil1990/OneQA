@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Execution history · OneQA</title>
+  <link rel="stylesheet" href="./runs.css">
+  <script type="module" src="./runs.js"></script>
+</head>
+<body>
+  <header><strong>OneQA</strong><span>Execution history</span></header>
+  <main>
+    <h1>Vanessa test runs</h1>
+    <form id="project">
+      <label>Organization ID<input name="organization" required></label>
+      <label>Workspace ID<input name="workspace" required></label>
+      <label>Project ID<input name="project" required></label>
+      <label>Access token<input name="token" type="password" required autocomplete="off"></label>
+      <button>Load runs</button>
+    </form>
+    <p id="notice" role="status"></p>
+    <div id="results" hidden>
+      <section><h2>Runs</h2><div id="runs" class="choices"></div></section>
+      <section><h2>Scenarios</h2><div id="scenarios" class="choices"></div></section>
+      <section id="detail" hidden>
+        <h2 id="scenario-title"></h2>
+        <p id="scenario-error" class="error"></p>
+        <h3>Steps</h3><ol id="steps"></ol>
+        <h3>Artifact references</h3><ul id="artifacts"></ul>
+        <button id="diagnose" type="button" hidden>Analyze failure</button>
+        <div id="diagnosis" aria-live="polite"></div>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

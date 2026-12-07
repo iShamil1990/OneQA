@@ -20,6 +20,7 @@ public class SecurityConfiguration {
             .csrf(csrf -> csrf.disable())
             .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(auth -> auth
+                .requestMatchers(HttpMethod.GET, "/runs/index.html", "/runs/runs.js", "/runs/runs.css").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/system/ping", "/actuator/health").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/agents/*/heartbeat", "/api/agents/*/runs/*/vanessa/scenarios").permitAll()
                 .anyRequest().authenticated())

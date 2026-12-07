@@ -1,6 +1,7 @@
 package io.oneqa.vanessa;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -82,6 +83,36 @@ public class VanessaResultService {
                 rs.getString("scenario_name"), Status.valueOf(rs.getString("status")),
                 rs.getString("error_message")), runId, organizationId, workspaceId, projectId);
     }
+
+    @Transactional(readOnly = true)
+    public Optional<ScenarioDetails> details(UUID organizationId, UUID workspaceId, UUID projectId,
+                                             UUID runId, UUID scenarioId) {
+        return jdbc.query("""
+            SELECT s.id, s.external_id, s.feature_name, s.scenario_name, s.status, s.error_message
+            FROM vanessa_scenarios s JOIN execution_runs r ON r.id = s.run_id
+            WHERE r.id = ? AND r.organization_id = ? AND r.workspace_id = ? AND r.project_id = ?
+              AND s.id = ?
+            """, (rs, row) -> new ScenarioSummary(rs.getObject("id", UUID.class),
+                rs.getString("external_id"), rs.getString("feature_name"),
+                rs.getString("scenario_name"), Status.valueOf(rs.getString("status")),
+                rs.getString("error_message")), runId, organizationId, workspaceId, projectId, scenarioId)
+            .stream().findFirst().map(scenario -> {
+                List<Step> steps = jdbc.query("""
+                    SELECT step_index, step_text, status, duration_ms, error_message
+                    FROM vanessa_steps WHERE scenario_id = ? ORDER BY step_index
+                    """, (rs, row) -> new Step(rs.getInt("step_index"), rs.getString("step_text"),
+                        Status.valueOf(rs.getString("status")), rs.getObject("duration_ms", Long.class),
+                        rs.getString("error_message")), scenarioId);
+                List<Artifact> artifacts = jdbc.query("""
+                    SELECT kind, reference FROM vanessa_artifacts
+                    WHERE scenario_id = ? ORDER BY kind, reference, id
+                    """, (rs, row) -> new Artifact(ArtifactKind.valueOf(rs.getString("kind")),
+                        rs.getString("reference")), scenarioId);
+                return new ScenarioDetails(scenario, steps, artifacts);
+            });
+    }
+
+    public record ScenarioDetails(ScenarioSummary scenario, List<Step> steps, List<Artifact> artifacts) {}
 
     private static void checkText(String value, int limit, String name) {
         if (value == null || value.isBlank() || value.length() > limit)
