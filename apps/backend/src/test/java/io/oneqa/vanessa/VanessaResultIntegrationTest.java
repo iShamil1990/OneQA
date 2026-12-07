@@ -33,6 +33,16 @@ class VanessaResultIntegrationTest {
     @Autowired MockMvc mvc;
 
     @Test
+    void servesRunViewWithoutMakingResultsPublic() throws Exception {
+        mvc.perform(get("/runs/index.html")).andExpect(status().isOk());
+        mvc.perform(get("/runs/runs.js")).andExpect(status().isOk());
+        mvc.perform(get("/runs/runs.css")).andExpect(status().isOk());
+        mvc.perform(get("/api/organizations/{org}/workspaces/{workspace}/projects/{project}/runs",
+            UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID()))
+            .andExpect(status().isUnauthorized());
+    }
+
+    @Test
     void ingestRequiresAgentTokenMatchingTenantAndRunningRun() throws Exception {
         UUID orgId = workspaces.createOrganization("VA " + UUID.randomUUID());
         UUID other = workspaces.createOrganization("Other VA " + UUID.randomUUID());
