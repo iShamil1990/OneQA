@@ -56,8 +56,37 @@ class VanessaResultIntegrationTest {
             .contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isForbidden());
         mvc.perform(post(url, agent.id(), run).header("X-OneQA-Agent-Token", agent.token())
             .contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isCreated());
-        assertEquals(1, results.list(orgId, workspace, project, run).size());
+        var scenarios = results.list(orgId, workspace, project, run);
+        assertEquals(1, scenarios.size());
         assertTrue(results.list(other, workspace, project, run).isEmpty());
+        UUID scenarioId = scenarios.getFirst().id();
+        UUID member = access.createUser(UUID.randomUUID() + "@example.test");
+        access.addMember(orgId, member, Role.MEMBER);
+        access.addMember(other, member, Role.MEMBER);
+        String details = "/api/organizations/{org}/workspaces/{ws}/projects/{project}"
+            + "/runs/{run}/vanessa/scenarios/{scenario}";
+        mvc.perform(get(details, orgId, workspace, project, run, scenarioId))
+            .andExpect(status().isUnauthorized());
+        mvc.perform(get(details, other, workspace, project, run, scenarioId)
+            .with(jwt().jwt(t -> t.subject(member.toString())))).andExpect(status().isNotFound());
+        mvc.perform(get(details, orgId, workspace, project, UUID.randomUUID(), scenarioId)
+            .with(jwt().jwt(t -> t.subject(member.toString())))).andExpect(status().isNotFound());
+        mvc.perform(get(details, orgId, workspace, project, run, scenarioId)
+            .with(jwt().jwt(t -> t.subject(member.toString()))))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.scenario.externalId").value("scenario-1"))
+            .andExpect(jsonPath("$.steps[0].text").value("Given something"))
+            .andExpect(jsonPath("$.steps[0].durationMs").value(100))
+            .andExpect(jsonPath("$.artifacts[0].reference").value("logs/run-1.txt"));
+        UUID owner = access.createUser(UUID.randomUUID() + "@example.test");
+        access.addMember(orgId, owner, Role.OWNER);
+        String diagnosis = details + "/diagnosis";
+        mvc.perform(post(diagnosis, orgId, workspace, project, run, scenarioId)
+            .with(jwt().jwt(t -> t.subject(member.toString())))).andExpect(status().isForbidden());
+        mvc.perform(post(diagnosis, orgId, workspace, project, UUID.randomUUID(), scenarioId)
+            .with(jwt().jwt(t -> t.subject(owner.toString())))).andExpect(status().isNotFound());
+        mvc.perform(post(diagnosis, orgId, workspace, project, run, scenarioId)
+            .with(jwt().jwt(t -> t.subject(owner.toString())))).andExpect(status().isConflict());
         assertTrue(runs.transition(orgId, workspace, project, run, ExecutionService.Status.PASSED));
         mvc.perform(post(url, agent.id(), run).header("X-OneQA-Agent-Token", agent.token())
             .contentType(MediaType.APPLICATION_JSON).content(body.replace("scenario-1","scenario-2")))
