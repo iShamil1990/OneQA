@@ -14,3 +14,8 @@ management:
     web:
       exposure:
         include: health,info
+
+oneqa:
+  diagnosis:
+    ollama-url: ${ONEQA_OLLAMA_URL:}
+    model: ${ONEQA_OLLAMA_MODEL:}
