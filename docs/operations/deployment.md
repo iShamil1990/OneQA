@@ -65,3 +65,20 @@ See [Enterprise security and recovery checklist](enterprise-security.md) for
 Keycloak database backup/restore, TLS reverse proxy prerequisites, secret
 handling and disaster recovery limitations. The scripts do not implement
 coordinated application/identity snapshots or full offline packaging.
+
+### Optional local AI diagnosis in Enterprise
+
+The base deployment runs with AI diagnosis disabled. To enable it, set
+`ONEQA_OLLAMA_URL` and `ONEQA_OLLAMA_MODEL` in the Enterprise Compose environment
+file and recreate the backend service. Set the URL to the base address of an
+approved Ollama instance reachable from the backend container and the model to
+the exact name of a model already installed there. The backend appends
+`/api/chat`. A loopback address inside the container points to the backend
+container itself.
+
+For an isolated network, prepare the model and runtime in advance and use an
+address on the internal network. Keep the model service behind the network
+boundary. The existing Compose deployment and offline bundle can run without
+Ollama and do not include model files. See the
+[diagnosis contract](../architecture/ai-direction.md#diagnosis-api) for the data
+sent to the model and response behavior.
