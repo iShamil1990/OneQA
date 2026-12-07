@@ -39,3 +39,22 @@ the Enterprise network. Enterprise deployments must be able to use the core
 platform without external model services. Controlled MCP access, where needed,
 builds on existing authorization and audit rules. Start with read-only evidence
 and add action capabilities as use cases are verified.
+
+## Diagnosis API
+
+An organization owner or administrator can POST to the scenario details path
+with `/diagnosis` appended. Diagnosis requires a failed scenario. OneQA
+submits bounded excerpts of the scenario error and failed steps to the model,
+without artifact paths, attachments or credentials. Reply hypotheses must cite
+evidence IDs from that request. IDs are `scenario` for the scenario error and
+`step-{index}` for failed steps. OneQA returns insufficient evidence without
+calling the model when no excerpts are available.
+
+To enable model calls, set Spring properties `oneqa.diagnosis.ollama-url` and
+`oneqa.diagnosis.model` on the backend. Use a deployment-approved Ollama
+instance and locally installed model for offline Enterprise. These settings
+apply to the deployment. Error and step excerpts can contain application data,
+so configure the endpoint for the data it is authorized to receive. OneQA
+returns 503 if model access is unconfigured, 409 for scenarios that did not
+fail, and 502 for provider errors or invalid replies. Diagnosis suggestions
+are returned to the caller and leave the run and scenario records intact.
