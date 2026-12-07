@@ -28,3 +28,7 @@ Notes:
 - Step status: `PASSED`, `FAILED`, `SKIPPED`. Artifact kinds: `LOG`, `SCREENSHOT`, `ERROR`, `OTHER`.
 - The agent adapter is responsible for translating Vanessa Automation outputs into this JSON contract.
 - This version does not implement retries/idempotent upsert, agent-to-run assignment, event streaming or automatic run completion.
+
+Append `/{scenarioId}` to the summary endpoint to read one scenario with its
+steps and artifact references. Steps follow their execution order. The scenario
+must belong to the run, project, workspace and organization in the URL.

@@ -5,6 +5,7 @@ import io.oneqa.workspace.OrganizationAccessService.Permission;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
@@ -31,12 +32,26 @@ public class VanessaResultApiController {
             @PathVariable UUID organizationId, @PathVariable UUID workspaceId,
             @PathVariable UUID projectId, @PathVariable UUID runId,
             @AuthenticationPrincipal Jwt jwt) {
+        requireReadAccess(organizationId, jwt);
+        return results.list(organizationId, workspaceId, projectId, runId);
+    }
+
+    @GetMapping("/api/organizations/{organizationId}/workspaces/{workspaceId}/projects/{projectId}/runs/{runId}/vanessa/scenarios/{scenarioId}")
+    public ResponseEntity<VanessaResultService.ScenarioDetails> details(
+            @PathVariable UUID organizationId, @PathVariable UUID workspaceId,
+            @PathVariable UUID projectId, @PathVariable UUID runId,
+            @PathVariable UUID scenarioId, @AuthenticationPrincipal Jwt jwt) {
+        requireReadAccess(organizationId, jwt);
+        return ResponseEntity.of(results.details(organizationId, workspaceId, projectId, runId, scenarioId));
+    }
+
+    private void requireReadAccess(UUID organizationId, Jwt jwt) {
         if (jwt == null) throw new SecurityException("Authentication required");
         UUID user;
         try { user = UUID.fromString(jwt.getSubject()); }
         catch (IllegalArgumentException ex) { throw new SecurityException("Invalid user subject", ex); }
         access.requirePermission(organizationId, user, Permission.VIEW_WORKSPACES);
-        return results.list(organizationId, workspaceId, projectId, runId);
     }
+
     public record Ingested(UUID id) {}
 }
