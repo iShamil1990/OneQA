@@ -76,3 +76,6 @@ PR-0006 to projects, PR-0007 to agent, PR-0008 to executions, PR-0009 to
 Vanessa and PR-0010 to an end-to-end run. Those numbers no longer reflect the
 actual implementation. This document supersedes that list while retaining the
 same long-term product goals.
+
+See [AI direction](architecture/ai-direction.md) for the longer-term assistant
+and automation work that builds on the execution roadmap.
