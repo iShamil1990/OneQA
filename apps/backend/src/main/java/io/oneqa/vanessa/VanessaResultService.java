@@ -16,13 +16,15 @@ public class VanessaResultService {
     public enum ArtifactKind { LOG, SCREENSHOT, ERROR, OTHER }
     public record Step(int index, String text, Status status, Long durationMs, String errorMessage) {}
     public record Artifact(ArtifactKind kind, String reference) {}
+    public record ArtifactView(UUID id, ArtifactKind kind, String reference, Integer sizeBytes) {}
+    public record Ingested(UUID id, List<ArtifactView> artifacts) {}
     public record Scenario(String externalId, String featureName, String scenarioName, Status status,
                            String errorMessage, List<Step> steps, List<Artifact> artifacts) {}
     public record ScenarioSummary(UUID id, String externalId, String featureName, String scenarioName,
                                   Status status, String errorMessage) {}
 
     @Transactional
-    public UUID ingest(UUID agentId, String token, UUID runId, Scenario payload) {
+    public Ingested ingest(UUID agentId, String token, UUID runId, Scenario payload) {
         if (agentId == null || token == null || token.isBlank() || runId == null)
             throw new SecurityException("Agent credentials required");
         if (payload == null || payload.status() == null)
@@ -51,9 +53,11 @@ public class VanessaResultService {
             """, scenarioId, runId, agentId, payload.externalId(), payload.featureName(),
             payload.scenarioName(), payload.status().name(), payload.errorMessage());
         if (inserted == 0) {
-            return jdbc.queryForObject("""
-                SELECT id FROM vanessa_scenarios WHERE run_id = ? AND external_id = ?
-                """, UUID.class, runId, payload.externalId());
+            UUID existing = jdbc.query("""
+                SELECT id FROM vanessa_scenarios WHERE run_id = ? AND external_id = ? AND agent_id = ?
+                """, (rs, row) -> rs.getObject("id", UUID.class), runId, payload.externalId(), agentId)
+                .stream().findFirst().orElseThrow(() -> new SecurityException("Different reporting agent"));
+            return new Ingested(existing, artifacts(existing));
         }
         for (Step step : payload.steps()) {
             if (step == null || step.index() < 0 || step.status() == null ||
@@ -76,7 +80,16 @@ public class VanessaResultService {
                 VALUES (?, ?, ?, ?)
                 """, UUID.randomUUID(), scenarioId, artifact.kind().name(), artifact.reference());
         }
-        return scenarioId;
+        return new Ingested(scenarioId, artifacts(scenarioId));
+    }
+
+    private List<ArtifactView> artifacts(UUID scenarioId) {
+        return jdbc.query("""
+            SELECT id, kind, reference, octet_length(content) AS size_bytes FROM vanessa_artifacts
+            WHERE scenario_id = ? ORDER BY kind, reference, id
+            """, (rs, row) -> new ArtifactView(rs.getObject("id", UUID.class),
+                ArtifactKind.valueOf(rs.getString("kind")), rs.getString("reference"),
+                rs.getObject("size_bytes", Integer.class)), scenarioId);
     }
 
     @Transactional(readOnly = true)
@@ -111,16 +124,11 @@ public class VanessaResultService {
                     """, (rs, row) -> new Step(rs.getInt("step_index"), rs.getString("step_text"),
                         Status.valueOf(rs.getString("status")), rs.getObject("duration_ms", Long.class),
                         rs.getString("error_message")), scenarioId);
-                List<Artifact> artifacts = jdbc.query("""
-                    SELECT kind, reference FROM vanessa_artifacts
-                    WHERE scenario_id = ? ORDER BY kind, reference, id
-                    """, (rs, row) -> new Artifact(ArtifactKind.valueOf(rs.getString("kind")),
-                        rs.getString("reference")), scenarioId);
-                return new ScenarioDetails(scenario, steps, artifacts);
+                return new ScenarioDetails(scenario, steps, artifacts(scenarioId));
             });
     }
 
-    public record ScenarioDetails(ScenarioSummary scenario, List<Step> steps, List<Artifact> artifacts) {}
+    public record ScenarioDetails(ScenarioSummary scenario, List<Step> steps, List<ArtifactView> artifacts) {}
 
     private static void checkText(String value, int limit, String name) {
         if (value == null || value.isBlank() || value.length() > limit)

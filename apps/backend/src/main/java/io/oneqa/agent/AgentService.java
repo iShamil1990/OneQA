@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
@@ -107,6 +108,19 @@ public class AgentService {
                 SELECT 1 FROM execution_runs WHERE id = ? AND agent_id = ? AND status = ?
             )
             """, Boolean.class, runId, agentId, status));
+    }
+
+    /** Lock in the same order as finish, keeping the run open until the write commits. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void lockAssignedRun(UUID agentId, String token, UUID runId) {
+        UUID organizationId = authenticateForDispatch(agentId, token);
+        if (jdbc.query("""
+            SELECT id FROM execution_runs
+            WHERE id = ? AND organization_id = ? AND agent_id = ? AND status = 'RUNNING'
+            FOR UPDATE
+            """, (rs, row) -> rs.getObject("id", UUID.class), runId, organizationId, agentId).isEmpty()) {
+            throw new SecurityException("Active assignment required");
+        }
     }
 
     private UUID authenticateForDispatch(UUID agentId, String token) {
