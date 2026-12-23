@@ -97,7 +97,14 @@ def send_attachments(opener, base, token, saved, directory, files):
             print("Attachment missing or changed. Keeping reference.", file=sys.stderr)
             continue
         artifact_id = UUID(artifact["id"])
-        post(opener, f"{base}/{scenario_id}/artifacts/{artifact_id}", token, data)
+        try:
+            post(opener, f"{base}/{scenario_id}/artifacts/{artifact_id}", token, data)
+        except HTTPError as error:
+            if error.code not in (413, 415):
+                raise
+            # A stricter proxy or format policy cannot be fixed by retrying the same bytes.
+            error.close()
+            print(f"Attachment rejected (HTTP {error.code}). Keeping reference.", file=sys.stderr)
 
 
 def run_once(args, token):

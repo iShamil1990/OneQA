@@ -179,6 +179,21 @@ class VanessaWorkerIntegrationTest {
     }
 
     @Test
+    void manualRunAcceptsReferencesButRequiresAssignmentForBytes() throws Exception {
+        assertTrue(runs.transition(org, workspace, project, run, ExecutionService.Status.RUNNING));
+        var result = report(List.of(new VanessaResultService.Artifact(VanessaResultService.ArtifactKind.LOG, "one.txt")));
+        mvc.perform(post(ingest + "/{scenario}/artifacts/{id}", result.get("id").asText(),
+            result.get("artifacts").get(0).get("id").asText()).header(TOKEN, agent.token())
+            .contentType(MediaType.APPLICATION_OCTET_STREAM).content("private")).andExpect(status().isForbidden());
+        assertTrue(agents.revoke(org, agent.id()));
+        mvc.perform(post(ingest).header(TOKEN, agent.token()).contentType(MediaType.APPLICATION_JSON)
+            .content("""
+                {"externalId":"revoked","featureName":"F","scenarioName":"Case","status":"PASSED",
+                 "steps":[],"artifacts":[]}
+                """)).andExpect(status().isForbidden());
+    }
+
+    @Test
     void enforcesRunBudgetAndRevocation() throws Exception {
         agents.claim(agent.id(), agent.token(), project);
         var logs = new ArrayList<VanessaResultService.Artifact>();

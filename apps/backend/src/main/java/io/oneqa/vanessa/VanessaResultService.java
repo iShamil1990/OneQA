@@ -1,5 +1,6 @@
 package io.oneqa.vanessa;
 
+import io.oneqa.agent.AgentService;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -10,7 +11,12 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class VanessaResultService {
     private final JdbcTemplate jdbc;
-    public VanessaResultService(JdbcTemplate jdbc) { this.jdbc = jdbc; }
+    private final AgentService agents;
+
+    public VanessaResultService(JdbcTemplate jdbc, AgentService agents) {
+        this.jdbc = jdbc;
+        this.agents = agents;
+    }
 
     public enum Status { PASSED, FAILED, SKIPPED }
     public enum ArtifactKind { LOG, SCREENSHOT, ERROR, OTHER }
@@ -36,14 +42,7 @@ public class VanessaResultService {
         if (payload.steps() == null || payload.steps().size() > 1000 ||
             payload.artifacts() == null || payload.artifacts().size() > 50)
             throw new IllegalArgumentException("Invalid steps or artifacts");
-        boolean authorized = !jdbc.query("""
-            SELECT r.id FROM agents a JOIN execution_runs r ON r.organization_id = a.organization_id
-            WHERE a.id = ? AND a.token_hash = encode(sha256(convert_to(?, 'UTF8')), 'hex')
-              AND a.revoked_at IS NULL AND r.id = ? AND r.status = 'RUNNING'
-              AND (r.agent_id IS NULL OR r.agent_id = a.id)
-            FOR UPDATE OF r
-            """, (rs, row) -> rs.getObject("id", UUID.class), agentId, token, runId).isEmpty();
-        if (!authorized) throw new SecurityException("Agent not authorized for running execution");
+        agents.lockRunForReport(agentId, token, runId, AgentService.ReportType.SCENARIO);
         UUID scenarioId = UUID.randomUUID();
         int inserted = jdbc.update("""
             INSERT INTO vanessa_scenarios(id, run_id, agent_id, external_id, feature_name,

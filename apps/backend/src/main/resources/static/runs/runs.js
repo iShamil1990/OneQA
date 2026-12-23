@@ -80,7 +80,8 @@ function choices(id, items, selected, render, onSelect, empty) {
     });
     container.append(button);
   }
-  container.querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: "nearest" });
+  const current = container.querySelector('[aria-pressed="true"]');
+  if (current) container.scrollTop = current.offsetTop - container.offsetTop;
 }
 
 function renderRun(button, run) {
@@ -295,7 +296,15 @@ byId("queue").addEventListener("click", async () => {
   // Do not cancel a write on navigation. It may already have reached the server.
   try {
     const queued = await request(projectPath, undefined, "POST");
-    if (!signal.aborted) await navigate((next) => refreshRuns(next, queued.id));
+    if (!signal.aborted) {
+      await navigate(async (next) => {
+        try {
+          await refreshRuns(next, queued.id);
+        } catch {
+          throw new Error("Run queued (" + queued.id + "). Refresh to see its status.");
+        }
+      });
+    }
   } catch (error) {
     if (!signal.aborted) notice(error.message, true);
   } finally {

@@ -1,7 +1,11 @@
 # API Security — PR-0007
 
-- Stateless OAuth2 JWT resource server; all endpoints require authentication except
-  GET /api/system/ping and GET /actuator/health.
+- The stateless OAuth2 JWT resource server protects user APIs. Health,
+  ping and the three static run view resources are public. The agent
+  endpoints use [agent credentials](agent-registration.md).
+- GET /api/me/projects lists projects and roles from the caller's own
+  memberships. User identity comes from the JWT subject. Each run and file
+  request independently enforces the organization and resource scope.
 - Configure `ONEQA_SECURITY_JWK_SET_URI` with the HTTPS JWK Set URL of the trusted
   identity provider. The default deliberately points to an unavailable local endpoint:
   authentication fails closed until configured.

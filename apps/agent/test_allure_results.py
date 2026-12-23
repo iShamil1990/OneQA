@@ -5,6 +5,7 @@ import sys
 import tempfile
 import unittest
 from unittest.mock import patch
+from urllib.error import HTTPError
 from uuid import uuid4
 
 import allure_results as allure
@@ -117,6 +118,22 @@ sys.exit(int(sys.argv[2]))
                 entry["sizeBytes"] = 20
             worker.send_attachments(None, "url", "token", saved, directory, files)
             self.assertEqual(1, post.call_count)
+
+    def test_upload_policy_rejection_keeps_reference_but_temporary_errors_propagate(self):
+        delivery = worker.execute(self.root, self.demo, 10, "allure", True)
+        files, = delivery["uploads"].values()
+        directory = self.root / "allure-results"
+        saved = {"id": str(uuid4()), "artifacts": [
+            {"reference": name, "id": str(uuid4()), "sizeBytes": None} for name in files]}
+        for code in (413, 415, 403, 503):
+            error = HTTPError("url", code, "", {}, None)
+            with self.subTest(code=code), patch.object(worker, "post", side_effect=[error, None]) as post:
+                if code in (413, 415):
+                    worker.send_attachments(None, "url", "token", saved, directory, files)
+                    self.assertEqual(2, post.call_count)
+                else:
+                    with self.assertRaises(HTTPError):
+                        worker.send_attachments(None, "url", "token", saved, directory, files)
 
     def test_upload_disallows_links_arbitrary_names_large_files_and_wrong_types(self):
         name = f"{uuid4()}-attachment.png"

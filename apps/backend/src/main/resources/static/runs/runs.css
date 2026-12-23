@@ -48,7 +48,7 @@ button.secondary:hover { background: #eff8f6; }
 #connect:not([hidden]) ~ #notice { text-align: center; }
 #notice[data-error=true] { color: #a42b31; }
 #results { display: grid; gap: 1rem; grid-template-columns: minmax(13rem, 1fr) minmax(15rem, 1.15fr) minmax(0, 2.15fr); align-items: start; }
-.choices { display: grid; max-height: 68vh; overflow-y: auto; }
+.choices { display: grid; grid-template-columns: minmax(0, 1fr); max-height: 68vh; overflow-y: auto; }
 .choices button { display: grid; justify-items: start; background: white; color: inherit; gap: .45rem; border: 0; border-top: 1px solid var(--line); text-align: left; border-radius: 0; padding: 1rem 1.2rem; }
 .choices button:last-child { border-radius: 0 0 .8rem .8rem; }
 .choices button:hover { background: #f5faf9; }

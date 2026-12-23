@@ -30,7 +30,7 @@ class VanessaArtifactService {
     public void store(UUID agentId, String token, UUID runId, UUID scenarioId, UUID artifactId, byte[] bytes) {
         if (bytes.length > MAX_BYTES) throw new ResponseStatusException(HttpStatus.PAYLOAD_TOO_LARGE);
         // Serialize the budget check and insert with other uploads, revocation and completion.
-        agents.lockAssignedRun(agentId, token, runId);
+        agents.lockRunForReport(agentId, token, runId, AgentService.ReportType.ARTIFACT);
         var target = jdbc.query("""
             SELECT a.kind, a.content FROM vanessa_artifacts a
             JOIN vanessa_scenarios s ON s.id = a.scenario_id
