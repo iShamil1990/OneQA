@@ -6,6 +6,7 @@ on:
     paths:
       - "apps/backend/**"
       - "apps/agent/**"
+      - "scripts/test-windows.ps1"
       - "deploy/**"
       - ".github/workflows/backend.yml"
   pull_request:
@@ -13,6 +14,7 @@ on:
     paths:
       - "apps/backend/**"
       - "apps/agent/**"
+      - "scripts/test-windows.ps1"
       - "deploy/**"
       - ".github/workflows/backend.yml"
 
@@ -201,3 +203,23 @@ jobs:
         run: |
           docker compose --env-file deploy/.env -f deploy/compose.enterprise.yml -f deploy/compose.identity.yml -f deploy/compose.offline.yml down -v || true
           rm -f deploy/.env
+
+  windows:
+    name: Windows / agent, backend and Chrome
+    runs-on: windows-2025
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+          cache-dependency-path: apps/backend/pom.xml
+      - name: Verify the Windows test stack
+        shell: pwsh
+        run: ./scripts/test-windows.ps1
