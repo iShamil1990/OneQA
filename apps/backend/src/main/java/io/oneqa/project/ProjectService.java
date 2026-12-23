@@ -41,6 +41,26 @@ public class ProjectService {
                 rs.getString("description")), organizationId, workspaceId);
     }
 
+    @Transactional(readOnly = true)
+    public List<AccessibleProject> listForUser(UUID userId) {
+        return jdbc.query("""
+            SELECT o.id AS organization_id, o.name AS organization, m.role,
+                   w.id AS workspace_id, w.name AS workspace, p.id, p.name
+            FROM organization_memberships m
+            JOIN organizations o ON o.id = m.organization_id
+            JOIN workspaces w ON w.organization_id = o.id
+            JOIN projects p ON p.organization_id = o.id AND p.workspace_id = w.id
+            WHERE m.user_id = ?
+            ORDER BY o.name, o.id, w.name, p.name, p.id
+            """, (rs, row) -> new AccessibleProject(
+                rs.getObject("organization_id", UUID.class), rs.getString("organization"),
+                rs.getString("role"), rs.getObject("workspace_id", UUID.class),
+                rs.getString("workspace"), rs.getObject("id", UUID.class), rs.getString("name")), userId);
+    }
+
+    public record AccessibleProject(UUID organizationId, String organization, String role,
+                                    UUID workspaceId, String workspace, UUID id, String name) {}
+
     private static String requireName(String name) {
         if (name == null || name.isBlank()) throw new IllegalArgumentException("name must not be blank");
         String result = name.trim();

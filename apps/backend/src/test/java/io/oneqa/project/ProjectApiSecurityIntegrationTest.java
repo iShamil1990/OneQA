@@ -4,6 +4,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 
 import io.oneqa.bootstrap.OneQaApplication;
 import io.oneqa.workspace.OrganizationAccessService;
@@ -55,6 +56,32 @@ class ProjectApiSecurityIntegrationTest {
         mvc.perform(get(url, org, ws)
             .with(jwt().jwt(t -> t.subject(member.toString()))))
             .andExpect(status().isOk());
+    }
+
+    @Test
+    void projectPickerUsesAuthenticatedMembershipsOnly() throws Exception {
+        UUID admin = access.createUser(UUID.randomUUID() + "@example.test");
+        UUID outsider = access.createUser(UUID.randomUUID() + "@example.test");
+        UUID other = workspaces.createOrganization("Hidden " + UUID.randomUUID());
+        UUID org = workspaces.createOrganization("Orders " + UUID.randomUUID());
+        UUID team = workspaces.createWorkspace(org, "QA");
+        UUID project = projects.create(org, team, "ERP", "Internal");
+        projects.create(other, workspaces.createWorkspace(other, "QA"), "CRM", null);
+        access.addMember(org, admin, Role.ADMIN);
+        String url = "/api/me/projects";
+        mvc.perform(get(url)).andExpect(status().isUnauthorized());
+        mvc.perform(get(url).with(jwt().jwt(t -> t.subject("not-a-uuid")))).andExpect(status().isForbidden());
+        mvc.perform(get(url).with(jwt().jwt(t -> t.subject(outsider.toString())))
+            .param("userId", admin.toString())).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
+        mvc.perform(get(url).with(jwt().jwt(t -> t.subject(admin.toString()))))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1))
+            .andExpect(jsonPath("$[0].organizationId").value(org.toString()))
+            .andExpect(jsonPath("$[0].role").value("ADMIN"))
+            .andExpect(jsonPath("$[0].workspace").value("QA"))
+            .andExpect(jsonPath("$[0].workspaceId").value(team.toString()))
+            .andExpect(jsonPath("$[0].id").value(project.toString()))
+            .andExpect(jsonPath("$[0].name").value("ERP"))
+            .andExpect(jsonPath("$[0].description").doesNotExist());
     }
 
     @Test
