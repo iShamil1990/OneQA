@@ -1,0 +1,48 @@
+{
+  "realm": "oneqa-ci",
+  "enabled": true,
+  "sslRequired": "external",
+  "registrationAllowed": false,
+  "accessTokenLifespan": 20,
+  "clients": [
+    {
+      "clientId": "oneqa-browser",
+      "enabled": true,
+      "publicClient": true,
+      "protocol": "openid-connect",
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": ["http://127.0.0.1:18087/runs/index.html"],
+      "webOrigins": ["http://127.0.0.1:18087"],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://127.0.0.1:18087/runs/index.html"
+      },
+      "protocolMappers": [
+        {
+          "name": "OneQA API audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "oneqa-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        }
+      ]
+    }
+  ],
+  "users": [
+    {
+      "id": "cad60125-31a7-42da-9e44-4c20247a574c",
+      "username": "oneqa-tester",
+      "firstName": "OneQA",
+      "lastName": "Tester",
+      "enabled": true,
+      "email": "oneqa-tester@example.test",
+      "emailVerified": true,
+      "credentials": [{"type": "password", "value": "${ONEQA_TEST_PASSWORD}", "temporary": false}]
+    }
+  ]
+}

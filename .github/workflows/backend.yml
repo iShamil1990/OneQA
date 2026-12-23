@@ -54,8 +54,38 @@ jobs:
       - name: Verify Vanessa worker
         working-directory: .
         run: python3 -m unittest discover -s apps/agent
+      - name: Start disposable Keycloak realm
+        working-directory: .
+        run: |
+          for attempt in 1 2 3; do
+            docker pull quay.io/keycloak/keycloak:26.2 && break
+            if [ "$attempt" = 3 ]; then exit 1; fi
+            sleep $((attempt * 5))
+          done
+          export ONEQA_TEST_PASSWORD="$(openssl rand -hex 24)"
+          echo "::add-mask::$ONEQA_TEST_PASSWORD"
+          echo "ONEQA_TEST_PASSWORD=$ONEQA_TEST_PASSWORD" >> "$GITHUB_ENV"
+          docker run -d --name oneqa-keycloak-test -p 127.0.0.1:18181:8080 \
+            -e ONEQA_TEST_PASSWORD \
+            -v "$PWD/apps/backend/src/test/resources/keycloak:/opt/keycloak/data/import:ro" \
+            quay.io/keycloak/keycloak:26.2 start-dev --import-realm
+          for attempt in $(seq 1 90); do
+            if curl -fs --max-time 3 http://127.0.0.1:18181/realms/oneqa-ci/.well-known/openid-configuration > /dev/null; then
+              exit 0
+            fi
+            sleep 2
+          done
+          docker logs oneqa-keycloak-test
+          exit 1
       - name: Verify
+        env:
+          ONEQA_KEYCLOAK_TEST: "true"
         run: mvn -B --no-transfer-progress verify
+      - name: Stop disposable Keycloak realm
+        if: always()
+        run: |
+          docker rm -f oneqa-keycloak-test || true
+          echo "ONEQA_TEST_PASSWORD=" >> "$GITHUB_ENV"
       - name: Validate Cloud and Enterprise Compose
         working-directory: .
         env:
@@ -172,7 +202,6 @@ jobs:
           docker tag oneqa-backend:ci oneqa-backend:offline
           docker pull postgres:17
           docker tag postgres:17 oneqa-postgres:17
-          docker pull quay.io/keycloak/keycloak:26.2
           docker tag quay.io/keycloak/keycloak:26.2 oneqa-keycloak:26.2
           printf 'POSTGRES_PASSWORD=%s\nONEQA_SECURITY_JWK_SET_URI=%s\nONEQA_SECURITY_ISSUER=%s\nONEQA_SECURITY_AUDIENCE=%s\nKEYCLOAK_DB_PASSWORD=%s\nKEYCLOAK_ADMIN_USERNAME=%s\nKEYCLOAK_ADMIN_PASSWORD=%s\nKEYCLOAK_HOSTNAME=%s\n' \
             "$POSTGRES_PASSWORD" "$ONEQA_SECURITY_JWK_SET_URI" "$ONEQA_SECURITY_ISSUER" "$ONEQA_SECURITY_AUDIENCE" "$KEYCLOAK_DB_PASSWORD" "$KEYCLOAK_ADMIN_USERNAME" "$KEYCLOAK_ADMIN_PASSWORD" "$KEYCLOAK_HOSTNAME" > deploy/.env
@@ -220,6 +249,10 @@ jobs:
           java-version: "21"
           cache: maven
           cache-dependency-path: apps/backend/pom.xml
-      - name: Verify the Windows test stack
+      - name: Verify the Windows test stack with Keycloak
         shell: pwsh
-        run: ./scripts/test-windows.ps1
+        run: |
+          $zip = Join-Path $env:RUNNER_TEMP 'keycloak-26.8.4.zip'
+          $url = 'https://github.com/keycloak/keycloak/releases/download/26.8.4/keycloak-26.8.4.zip'
+          Invoke-WebRequest -Uri $url -OutFile $zip -MaximumRetryCount 2
+          ./scripts/test-windows.ps1 -KeycloakZip $zip

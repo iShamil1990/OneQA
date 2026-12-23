@@ -2,6 +2,8 @@ const byId = (id) => document.getElementById(id);
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 let controller;
 let token;
+let keycloak;
+const redirectUri = new URL("/runs/index.html", location.origin).href;
 let projects = [];
 let projectPath;
 let canManage = false;
@@ -48,10 +50,24 @@ async function navigate(action) {
 }
 
 async function request(path, signal, method = "GET", download = false) {
+  const client = keycloak;
+  if (client) {
+    try {
+      await client.updateToken(30);
+    } catch {
+      if (client === keycloak) endSession();
+      throw new Error("Your session expired. Sign in again.");
+    }
+  }
+  const accessToken = client ? client.token : token;
+  if (!accessToken || client !== keycloak || signal?.aborted) throw new Error("Sign in again.");
   const response = await fetch(path, {
     method, signal, redirect: "error", cache: "no-store",
-    headers: { Authorization: "Bearer " + token, Accept: download ? "application/octet-stream" : "application/json" },
+    headers: { Authorization: "Bearer " + accessToken, Accept: download ? "application/octet-stream" : "application/json" },
   });
+  if (response.status === 401 && client && client === keycloak) {
+    endSession("OneQA rejected the session. Check the API audience or sign in again.");
+  }
   if (response.ok) return download ? response : response.json();
   const messages = {
     401: "Your access token is invalid or expired. Connect again with a new token.",
@@ -247,14 +263,9 @@ function openProject(signal) {
   return refreshRuns(signal);
 }
 
-byId("connect").addEventListener("submit", (event) => {
-  event.preventDefault();
-  const accessToken = byId("token").value.trim();
-  byId("token").value = "";
-  if (!accessToken) return notice("Enter your OneQA access token.", true);
-  token = accessToken;
+async function loadProjects() {
   byId("load").disabled = true;
-  navigate(async (signal) => {
+  await navigate(async (signal) => {
     const items = await request("/api/me/projects", signal);
     if (signal.aborted) return;
     if (!items.length) throw new Error("No accessible projects. Ask an administrator to check your membership.");
@@ -265,13 +276,22 @@ byId("connect").addEventListener("submit", (event) => {
     byId("toolbar").hidden = false;
     byId("disconnect").hidden = false;
     await openProject(signal);
-  }).finally(() => {
-    if (!byId("connect").hidden) token = undefined;
-    byId("load").disabled = false;
   });
+  if (!byId("connect").hidden) token = undefined;
+  byId("load").disabled = false;
+}
+
+byId("manual").addEventListener("submit", (event) => {
+  event.preventDefault();
+  if (byId("manual").hidden) return;
+  const accessToken = byId("token").value.trim();
+  byId("token").value = "";
+  if (!accessToken) return notice("Enter your OneQA access token.", true);
+  token = accessToken;
+  loadProjects();
 });
 
-byId("disconnect").addEventListener("click", () => {
+function clearView() {
   controller?.abort();
   token = projectPath = selectedRun = selectedScenario = undefined;
   projects = [];
@@ -284,7 +304,71 @@ byId("disconnect").addEventListener("click", () => {
   }
   byId("diagnose").onclick = null;
   notice();
-  byId("token").focus();
+}
+
+function endSession(message = "Your session expired. Sign in again.") {
+  clearView();
+  keycloak?.clearToken();
+  keycloak = undefined;
+  byId("sso").hidden = false;
+  byId("sign-in").disabled = false;
+  notice(message, true);
+}
+
+byId("disconnect").addEventListener("click", async () => {
+  const client = keycloak;
+  clearView();
+  if (!client) return byId("token").focus();
+  keycloak = undefined;
+  byId("sign-in").disabled = true;
+  try {
+    await client.logout({ redirectUri, logoutMethod: "POST" });
+  } catch {
+    notice("Disconnected locally. Sign out of Keycloak separately.", true);
+  } finally {
+    client.clearToken();
+    byId("sign-in").disabled = false;
+  }
+});
+
+async function initializeLogin() {
+  const response = await fetch("/api/system/browser-login", { cache: "no-store", redirect: "error" });
+  if (!response.ok) throw new Error();
+  const settings = await response.json();
+  if (settings.enabled === false) {
+    byId("manual").hidden = false;
+    return;
+  }
+  if (!settings.enabled || !window.isSecureContext) throw new Error();
+  const { default: Keycloak } = await import("./vendor/keycloak/keycloak.js");
+  const client = new Keycloak({ url: settings.url, realm: settings.realm, clientId: settings.clientId });
+  const signedIn = await client.init({
+    flow: "standard", pkceMethod: "S256", useNonce: true, responseMode: "fragment",
+    checkLoginIframe: false, redirectUri, logoutMethod: "POST",
+  });
+  const login = byId("sign-in");
+  login.onclick = async () => {
+    login.disabled = true;
+    try {
+      await client.login({ redirectUri });
+    } catch {
+      login.disabled = false;
+      notice("Unable to start sign-in. Please try again.", true);
+    }
+  };
+  byId("sso").hidden = false;
+  if (signedIn) {
+    keycloak = client;
+    byId("disconnect").textContent = "Sign out";
+    byId("disconnect").hidden = false;
+    login.disabled = true;
+    await loadProjects();
+  }
+}
+
+byId("retry").onclick = () => location.replace(redirectUri);
+window.addEventListener("pageshow", (event) => {
+  if (event.persisted) location.replace(redirectUri);
 });
 
 byId("project").addEventListener("change", () => navigate(openProject));
@@ -310,4 +394,10 @@ byId("queue").addEventListener("click", async () => {
   } finally {
     button.disabled = false;
   }
+});
+
+initializeLogin().catch(() => {
+  history.replaceState(null, "", redirectUri);
+  byId("retry").hidden = false;
+  notice("Sign-in could not be initialized. Check the connection and use HTTPS or localhost.", true);
 });

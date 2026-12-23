@@ -20,7 +20,6 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
-import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -65,24 +64,7 @@ class VanessaWorkerIntegrationTest {
 
     @Test
     void workerPostsAllureToRunningBackendAndMemberDownloadsEvidence() throws Exception {
-        String python = System.getProperty("oneqa.python", System.getProperty("os.name").startsWith("Windows")
-            ? "python" : "python3");
-        Path scripts = Path.of("../agent").toAbsolutePath().normalize();
-        var builder = new ProcessBuilder(python, "-B", scripts.resolve("worker.py").toString(),
-            "--url", "http://127.0.0.1:" + port, "--agent-id", agent.id().toString(),
-            "--project-id", project.toString(), "--state-dir", temp.toString(),
-            "--report-format", "allure", "--upload-attachments", "--timeout", "15",
-            "--", python, scripts.resolve("examples/allure_demo.py").toString());
-        builder.environment().put("ONEQA_AGENT_TOKEN", agent.token());
-        Path log = temp.resolve("worker.log");
-        Process process = builder.redirectErrorStream(true).redirectOutput(log.toFile()).start();
-        try {
-            assertTrue(process.waitFor(45, TimeUnit.SECONDS), "Worker timed out");
-            assertEquals(0, process.exitValue(), () -> "Worker failed, see its test log");
-        } finally {
-            if (process.isAlive()) process.destroyForcibly();
-        }
-        assertFalse(Files.readString(log).contains(agent.token()));
+        BrowserTestSupport.runDemo(port, project, agent, temp);
         var reader = jwt().jwt(t -> t.subject(member.toString()));
         mvc.perform(get(history).with(reader)).andExpect(status().isOk())
             .andExpect(jsonPath("$[0].status").value("FAILED"));

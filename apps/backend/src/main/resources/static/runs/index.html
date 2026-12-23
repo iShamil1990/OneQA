@@ -19,14 +19,21 @@
     </div>
   </header>
   <main class="wrap">
-    <form id="connect" class="panel">
+    <section id="connect" class="panel">
       <span class="eyebrow">Vanessa Automation</span>
       <h1>Open your test runs</h1>
-      <label for="token">OneQA access token</label>
-      <input id="token" type="password" required autocomplete="off" spellcheck="false">
-      <p class="muted">Use the access token issued for the OneQA API. It stays in this tab until you disconnect or reload.</p>
-      <button id="load">Load projects</button>
-    </form>
+      <div id="sso" hidden>
+        <p class="muted">Use your organization account to see projects and results.</p>
+        <button type="button" id="sign-in">Sign in with Keycloak</button>
+      </div>
+      <form id="manual" hidden>
+        <label for="token">OneQA access token</label>
+        <input id="token" type="password" required autocomplete="off" spellcheck="false">
+        <p class="muted">Use the access token issued for the OneQA API. It stays in this tab until you disconnect or reload.</p>
+        <button id="load">Load projects</button>
+      </form>
+      <button id="retry" type="button" hidden>Try again</button>
+    </section>
     <div id="toolbar" hidden>
       <div class="title-row">
         <h1>Vanessa test runs</h1>

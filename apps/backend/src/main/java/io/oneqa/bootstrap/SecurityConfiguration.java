@@ -20,7 +20,9 @@ public class SecurityConfiguration {
             .csrf(csrf -> csrf.disable())
             .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(auth -> auth
-                .requestMatchers(HttpMethod.GET, "/runs/index.html", "/runs/runs.js", "/runs/runs.css").permitAll()
+                .requestMatchers(HttpMethod.GET, "/runs/index.html", "/runs/runs.js", "/runs/runs.css",
+                    "/runs/vendor/keycloak/keycloak.js", "/runs/vendor/keycloak/deprecations.js",
+                    "/api/system/browser-login").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/system/ping", "/actuator/health").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/agents/*/heartbeat",
                     "/api/agents/*/runs/claim", "/api/agents/*/runs/*/finish",
