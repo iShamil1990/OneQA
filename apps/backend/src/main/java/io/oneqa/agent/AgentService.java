@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
@@ -109,13 +110,36 @@ public class AgentService {
             """, Boolean.class, runId, agentId, status));
     }
 
+    public enum ReportType { SCENARIO, ARTIFACT }
+
+    /** Lock in the same order as finish, keeping the run open until the write commits. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void lockRunForReport(UUID agentId, String token, UUID runId, ReportType type) {
+        // Preserve the original normalized JSON API for manually started runs.
+        // File bytes always require an explicit Vanessa worker assignment.
+        boolean allowManual = type == ReportType.SCENARIO;
+        UUID organizationId = lockAgent(agentId, token, !allowManual);
+        if (jdbc.query("""
+            SELECT id FROM execution_runs
+            WHERE id = ? AND organization_id = ? AND status = 'RUNNING'
+              AND (agent_id = ? OR (? AND agent_id IS NULL))
+            FOR UPDATE
+            """, (rs, row) -> rs.getObject("id", UUID.class), runId, organizationId, agentId, allowManual).isEmpty()) {
+            throw new SecurityException("Active assignment required");
+        }
+    }
+
     private UUID authenticateForDispatch(UUID agentId, String token) {
+        return lockAgent(agentId, token, true);
+    }
+
+    private UUID lockAgent(UUID agentId, String token, boolean requireVanessa) {
         if (token == null || token.isBlank()) throw new SecurityException("Agent token required");
         return jdbc.query("""
             SELECT organization_id FROM agents WHERE id = ? AND token_hash = ?
-              AND revoked_at IS NULL AND 'vanessa' = ANY(string_to_array(capabilities, ','))
+              AND revoked_at IS NULL AND (NOT ? OR 'vanessa' = ANY(string_to_array(capabilities, ',')))
             FOR UPDATE
-            """, (rs, row) -> rs.getObject("organization_id", UUID.class), agentId, sha256(token))
+            """, (rs, row) -> rs.getObject("organization_id", UUID.class), agentId, sha256(token), requireVanessa)
             .stream().findFirst().orElseThrow(() -> new SecurityException("Agent not authorized for dispatch"));
     }
 

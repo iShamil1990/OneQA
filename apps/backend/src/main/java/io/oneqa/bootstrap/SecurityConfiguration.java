@@ -24,7 +24,8 @@ public class SecurityConfiguration {
                 .requestMatchers(HttpMethod.GET, "/api/system/ping", "/actuator/health").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/agents/*/heartbeat",
                     "/api/agents/*/runs/claim", "/api/agents/*/runs/*/finish",
-                    "/api/agents/*/runs/*/vanessa/scenarios").permitAll()
+                    "/api/agents/*/runs/*/vanessa/scenarios",
+                    "/api/agents/*/runs/*/vanessa/scenarios/*/artifacts/*").permitAll()
                 .anyRequest().authenticated())
             .oauth2ResourceServer(oauth -> oauth.jwt(Customizer.withDefaults()))
             .build();

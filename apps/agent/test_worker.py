@@ -55,6 +55,7 @@ with path.open("x", encoding="utf-8") as out:
             args = argparse.Namespace(url=f"http://127.0.0.1:{server.server_port}",
                                       agent_id=agent_id, project_id=project_id,
                                       state_dir=Path(directory), timeout=10,
+                                      report_format="oneqa", upload_attachments=False,
                                       command=[sys.executable, "-c", launcher])
             try:
                 with self.assertRaises(HTTPError):

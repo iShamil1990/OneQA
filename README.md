@@ -7,6 +7,14 @@
 OneQA is an open-source platform for managing automated test execution
 with an initial focus on the 1C ecosystem.
 
+### Try a Vanessa run
+
+Follow the [Windows walkthrough in Russian](docs/operations/vanessa-first-run.md)
+for a disposable project and a sample run without 1C. The [Python worker](apps/agent/README.md)
+can also launch a locally configured Vanessa suite. Open `/runs/index.html`
+on the backend with a user access token to pick a project, queue a run
+and inspect scenarios, timings and attachments.
+
 ### MVP Goals
 
 -   Execute and monitor automated test runs
@@ -32,6 +40,9 @@ with an initial focus on the 1C ecosystem.
 -   OpenAPI
 
 ### Frontend
+
+The current run view is a same-origin HTML, CSS and JavaScript page served by
+the backend. The planned standalone frontend stack includes the following.
 
 -   Vue 3
 -   TypeScript

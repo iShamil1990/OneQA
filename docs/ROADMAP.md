@@ -1,7 +1,8 @@
 # OneQA Development Roadmap
 
-Last reconciled: 2026-10-19. Source of truth for completed work: merged GitHub
-pull requests and passing CI on `main`. A PR that is open is **not complete**.
+Last reconciled on 2026-12-23 against main at `7fbf1e9` (GitHub #22).
+Use merged pull requests and CI on main to verify completed work. Planning IDs
+and GitHub pull request numbers are independent.
 
 ## Product direction
 
@@ -23,33 +24,32 @@ provider or public-cloud dependency.
 | PR-0006 | Memberships and role-based access policy | Merged |
 | PR-0007 | JWT resource server and authorized workspace API | Merged |
 | PR-0008 | Cloud/Enterprise Compose, Docker image and startup smoke test | Merged |
+| PR-0009 | Local Keycloak overlay and application database recovery | Merged in #7 |
+| PR-0010 | Canonical roadmap | Merged in #8 |
+| PR-0011 | Identity database recovery and deployment hardening guidance | Merged in #9 |
+| PR-0012 | Offline image bundle and no-pull smoke test | Merged in #10 |
+| PR-0013 | Tenant-scoped projects API | Merged in #11 |
+| PR-0014 | Execution queue, state transitions and history | Merged in #12 |
+| PR-0015 | Agent registration, credentials and heartbeat | Merged in #13 |
+| PR-0016 | Scenario, step and artifact reference ingestion | Merged in #14 |
 
-Passing CI is evidence for the checks performed, **not** proof of production
-readiness or complete offline support.
+The CI runtime updates landed in #15 and #16. GitHub #21 integrated scenario
+details, optional assisted diagnosis and the first execution history page.
+GitHub #22 connected the worker, dispatch, result replay and run completion.
+These integrations include the work from #17–20. Do not apply those branches
+again on top of current main.
 
-## In progress
+## Remaining MVP work
 
-| Delivery | Scope | Gate |
+| Delivery | Implemented foundation | Outstanding acceptance checks |
 | --- | --- | --- |
-| PR-0009 | Optional local OIDC/Keycloak, application DB backup and verified restore | Draft; CI and review required |
+| PR-0017 | Project-filtered claims, assigned completion and result replay | Abandoned assignments, running cancellation, audit trail and retention |
+| PR-0018 | Execution history, queue action and diagnosis | Role-aware project navigation, browser access to evidence and interactive sign-in |
+| PR-0019 | Python worker with a local launcher | Run a real 1C scenario on Windows, verify its Allure report, and download the matching screenshot and log |
 
-## Proposed next deliveries (subject to refinement)
-
-| Order | Scope | Acceptance focus |
-| --- | --- | --- |
-| PR-0010 | Roadmap alignment (this documentation change) | README links to this canonical roadmap |
-| PR-0011 | Enterprise recovery and security hardening | Keycloak DB backup, TLS/reverse proxy guidance, secret handling, restore rehearsal |
-| PR-0012 | Reproducible offline Enterprise packaging | Pinned image versions/digests, export/import bundle, offline startup verification without external downloads |
-| PR-0013 | Projects domain and REST API | Organization-scoped projects, authorization, migrations, tests |
-| PR-0014 | Execution model and state transitions | Runs, statuses, lifecycle, tenant isolation, API tests |
-| PR-0015 | Agent protocol and registration | Secure agent identity, heartbeats, capabilities, transport contract |
-| PR-0016 | Vanessa Automation adapter | Ingest feature/scenario/step outcomes, logs, screenshots, structured errors |
-| PR-0017 | Execution orchestration | Dispatch, retries, cancellation, artifact handling and auditing |
-| PR-0018 | Frontend MVP | Project/run views, execution history, role-aware UI |
-| PR-0019 | First end-to-end 1C/Vanessa test run | Real agent executes a scenario and OneQA shows the result and artifacts |
-
-Numbers are **planning identifiers**, not guaranteed PR numbering or delivery
-dates. Scope may be split into smaller PRs as needed.
+The [Windows walkthrough](operations/vanessa-first-run.md) covers the demo
+launcher and the real environment checklist. Keep the two outcomes separate.
+An optional Enterprise Ollama configuration is tracked in #23.
 
 ## Cross-cutting quality gates
 
@@ -65,9 +65,9 @@ dates. Scope may be split into smaller PRs as needed.
 
 ## Deferred / not yet implemented
 
-Real 1C execution, Jenkins/GitLab adapters, Vanessa integration, frontend MVP,
-full offline installation, multi-node HA, SSO federation, production TLS,
-complete disaster recovery and observability are not completed by PR-0008.
+A complete air-gapped installation with Keycloak login, Jenkins/GitLab
+adapters, multi-node HA, SSO federation, production TLS, comprehensive
+disaster recovery and observability still need dedicated validation or work.
 
 ## Original plan reconciliation
 

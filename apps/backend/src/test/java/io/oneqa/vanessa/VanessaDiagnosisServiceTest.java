@@ -69,6 +69,7 @@ class VanessaDiagnosisServiceTest {
                                                                  List<VanessaResultService.Step> steps) {
         return new VanessaResultService.ScenarioDetails(
             new VanessaResultService.ScenarioSummary(UUID.randomUUID(), "external", "Feature", "Scenario", status, null),
-            steps, List.of(new VanessaResultService.Artifact(VanessaResultService.ArtifactKind.LOG, "secret-artifact-path")));
+            steps, List.of(new VanessaResultService.ArtifactView(UUID.randomUUID(),
+                VanessaResultService.ArtifactKind.LOG, "secret-artifact-path", 42)));
     }
 }

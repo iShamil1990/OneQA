@@ -1,6 +1,6 @@
 # Agent registration protocol (PR-0015)
 
-This is the initial management/control-plane contract for OneQA agents. It is **not** the execution dispatch protocol.
+An agent is registered to one organization. Use a dedicated identity for each worker.
 
 ## Management (user JWT)
 
@@ -17,21 +17,19 @@ This is the initial management/control-plane contract for OneQA agents. It is **
 - Only SHA-256 hashes of 256-bit random agent tokens are stored in the database. This is appropriate for high-entropy random secrets, not user passwords.
 - For offline Enterprise deployments, credentials and heartbeats remain local to the OneQA instance.
 
-## Not yet implemented
-
-Agent-to-run assignment, capabilities negotiation/versioning, rotation, request signing, mTLS, rate limiting, expiration, distributed leases, heartbeat liveness alerts, and execution results. These belong to subsequent PRs. A production deployment should enforce TLS and apply ingress rate limits.
-
 ## Vanessa run dispatch
 
 Register the agent with the `vanessa` capability. Send the agent token in
 `X-OneQA-Agent-Token` for each request.
 
-1. POST `/api/agents/{agentId}/runs/claim`. A `200` response contains
+1. POST `/api/agents/{agentId}/runs/claim?projectId={projectId}`. The worker
+   always requests its configured project. Without the filter the organization
+   queue is used. A `200` response contains
    `runId` and `projectId`. The oldest available queued run in the agent's
-   organization becomes running. A repeat claim returns the current assignment.
+   organization matching the filter becomes running. A repeat claim returns the current assignment.
    A `204` response means there is no available run.
 2. Submit scenario outcomes through the
-   [Vanessa results API](vanessa-results.md) while the run is running.
+   [Vanessa results API](vanessa-results.md) and upload approved files before completion.
 3. POST `/api/agents/{agentId}/runs/{runId}/finish` with
    `{"status":"PASSED"}` or `{"status":"FAILED"}`. The assigned agent can
    retry the same completion request and receive `204`. A conflicting result
