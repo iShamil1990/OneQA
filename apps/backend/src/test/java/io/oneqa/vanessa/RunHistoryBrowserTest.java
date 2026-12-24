@@ -15,7 +15,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
@@ -23,8 +22,6 @@ import org.junit.jupiter.api.io.TempDir;
 import org.openqa.selenium.By;
 import org.openqa.selenium.Dimension;
 import org.openqa.selenium.chrome.ChromeDriver;
-import org.openqa.selenium.chrome.ChromeDriverService;
-import org.openqa.selenium.chrome.ChromeOptions;
 import org.openqa.selenium.support.ui.Select;
 import org.openqa.selenium.support.ui.WebDriverWait;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -77,18 +74,11 @@ class RunHistoryBrowserTest {
         artifacts.store(agent.id(), agent.token(), run, saved.id(), file, content);
         agents.finish(agent.id(), agent.token(), run, "FAILED");
 
-        Path executable = Path.of(System.getenv("CHROMEWEBDRIVER"),
-            System.getProperty("os.name").startsWith("Windows") ? "chromedriver.exe" : "chromedriver");
-        var service = new ChromeDriverService.Builder().usingDriverExecutable(executable.toFile()).build();
-        var options = new ChromeOptions().addArguments("--headless", "--window-size=1360,960",
-            "--disable-dev-shm-usage", "--disable-background-networking", "--no-first-run");
-        options.setExperimentalOption("prefs", Map.of("download.default_directory", downloads.toString(),
-            "download.prompt_for_download", false));
-        var browser = new ChromeDriver(service, options);
+        var browser = BrowserTestSupport.chrome(downloads);
         try {
             var wait = new WebDriverWait(browser, Duration.ofSeconds(15));
             browser.get("http://127.0.0.1:" + port + "/runs/index.html");
-            browser.findElement(By.id("token")).sendKeys("browser-test");
+            wait.until(visibilityOfElementLocated(By.id("token"))).sendKeys("browser-test");
             browser.findElement(By.id("load")).click();
             wait.until(textToBe(By.id("scenario-title"), "Сумма заказа"));
             assertEquals("", browser.findElement(By.id("token")).getDomProperty("value"));

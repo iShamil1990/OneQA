@@ -28,5 +28,36 @@
     <dependency><groupId>org.seleniumhq.selenium</groupId><artifactId>selenium-chrome-driver</artifactId><scope>test</scope></dependency>
     <dependency><groupId>org.seleniumhq.selenium</groupId><artifactId>selenium-support</artifactId><scope>test</scope></dependency>
   </dependencies>
-  <build><plugins><plugin><groupId>org.springframework.boot</groupId><artifactId>spring-boot-maven-plugin</artifactId></plugin></plugins></build>
+  <build>
+    <plugins>
+      <plugin><groupId>org.springframework.boot</groupId><artifactId>spring-boot-maven-plugin</artifactId></plugin>
+      <!-- Ship the official adapter with the server, including in the offline image. -->
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-dependency-plugin</artifactId>
+        <version>3.9.0</version>
+        <executions>
+          <execution>
+            <id>bundle-keycloak-js</id>
+            <phase>generate-resources</phase>
+            <goals><goal>unpack</goal></goals>
+            <configuration>
+              <artifactItems>
+                <artifactItem>
+                  <groupId>org.mvnpm</groupId>
+                  <artifactId>keycloak-js</artifactId>
+                  <version>26.2.5</version>
+                  <includes>**/lib/keycloak.js,**/lib/deprecations.js,**/LICENSE*</includes>
+                  <outputDirectory>${project.build.outputDirectory}/static/runs/vendor/keycloak</outputDirectory>
+                  <fileMappers>
+                    <org.codehaus.plexus.components.io.filemappers.FlattenFileMapper/>
+                  </fileMappers>
+                </artifactItem>
+              </artifactItems>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+    </plugins>
+  </build>
 </project>

@@ -12,7 +12,7 @@ with an initial focus on the 1C ecosystem.
 Follow the [Windows walkthrough in Russian](docs/operations/vanessa-first-run.md)
 for a disposable project and a sample run without 1C. The [Python worker](apps/agent/README.md)
 can also launch a locally configured Vanessa suite. Open `/runs/index.html`
-on the backend with a user access token to pick a project, queue a run
+on the backend and sign in with Keycloak or a user access token. Pick a project, queue a run
 and inspect scenarios, timings and attachments.
 
 ### MVP Goals

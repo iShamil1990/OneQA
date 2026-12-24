@@ -5,6 +5,50 @@
 из корня репозитория. Агенту нужен Python 3.10 или новее. Для демонстрации
 устанавливать 1С, Allure CLI и сервис ИИ не требуется.
 
+<a id="ci-windows"></a>
+## Автоматическая проверка на Windows без 1С
+
+Для повтора CI нужны PowerShell 7.3+, JDK 21, Maven, Python, PostgreSQL 17,
+Chrome и совместимый ChromeDriver. Скачайте [Keycloak 26.8.4 ZIP](https://github.com/keycloak/keycloak/releases/download/26.8.4/keycloak-26.8.4.zip).
+Исправьте пути и выполните из корня проекта в PowerShell.
+
+```powershell
+$env:PGBIN = 'C:\Program Files\PostgreSQL\17\bin'
+$env:CHROMEWEBDRIVER = 'C:\tools\chromedriver'
+pwsh -File .\scripts\test-windows.ps1 -KeycloakZip C:\tools\keycloak-26.8.4.zip
+```
+
+Скрипт сверит SHA-256 архива, поднимет временные PostgreSQL и Keycloak
+на 127.0.0.1 и запустит тесты агента и сервера. Освободите порты 55432,
+18181 и 18087. Для автономного запуска заранее заполните кеш Maven.
+Проверьте, что у `KeycloakLoginBrowserTest` один успешный тест и ноль
+пропусков. Без `-KeycloakZip` эта проверка пропускается.
+Дальнейшие шаги нужны для работы с вашим стендом.
+
+## Вход через Keycloak на стенде
+
+1. Создайте публичный OIDC-клиент `oneqa-browser` в realm `oneqa`.
+   Включите Standard Flow и PKCE S256. Отключите Client authentication,
+   Implicit Flow и Direct Access Grants.
+2. Укажите точный адрес страницы для входа и выхода в Valid redirect URIs
+   и Valid post logout redirect URIs, например `https://qa.example.internal/runs/index.html`.
+   В Web origins укажите `https://qa.example.internal`. Замените домены на свои.
+3. Добавьте маппер Audience с Included Custom Audience `oneqa-api` для access token.
+   Проверьте настройки в `deploy/.env` и пересоздайте контейнер сервера.
+
+```dotenv
+ONEQA_SECURITY_ISSUER=https://identity.example.internal/realms/oneqa
+ONEQA_SECURITY_JWK_SET_URI=https://identity.example.internal/realms/oneqa/protocol/openid-connect/certs
+ONEQA_SECURITY_AUDIENCE=oneqa-api
+ONEQA_SECURITY_BROWSER_CLIENT_ID=oneqa-browser
+```
+
+Браузер и сервер должны доверять сертификату Keycloak и видеть его по внутреннему DNS.
+Проверьте `/api/system/browser-login` на сервере OneQA. Ожидается `enabled: true`.
+Пустой идентификатор клиента оставляет ручной ввод JWT. Вход не создаёт
+пользователя и не выдаёт права. Для регистрации агента через API в шаге 2
+по-прежнему потребуется пользовательский JWT.
+
 ## 1. Подготовьте проект
 
 Понадобятся [работающий сервер](deployment.md), JWT с аудиторией OneQA и роль
@@ -72,8 +116,10 @@ $worker = @('apps/agent/worker.py', '--url', $server, '--agent-id', $agentId,
 
 ## 3. Проверьте цепочку без 1С
 
-1. Откройте `/runs/index.html` на сервере. Вставьте JWT пользователя и нажмите
-   **Load projects**. Выберите тот же проект. Токен агента для входа не подходит.
+1. Откройте `/runs/index.html` на сервере. Нажмите **Sign in with Keycloak**
+   и войдите под пользователем из шага 1. При ручном входе вставьте JWT
+   пользователя и нажмите **Load projects**. Выберите тот же проект.
+   Токен агента для входа не подходит.
 2. Для демонстрации выделите пустую очередь без других активных агентов.
    Нажмите **Queue run** один раз. Появится состояние **Queued**.
 3. В том же окне PowerShell запустите агент с генератором тестового отчёта.
